@@ -1,35 +1,46 @@
 const ExcelJS = require('exceljs');
 const Papa = require('papaparse');
+const bankStatementParser = require('./bankStatementParser');
 
 class FileParser {
-  async parseExcel(buffer) {
+  async parseExcel(buffer, filename = '') {
     try {
+      // Try standard Excel parsing first
       const workbook = new ExcelJS.Workbook();
-      await workbook.xlsx.load(buffer);
-      const worksheet = workbook.getWorksheet(1);
-      const transactions = [];
-
-      worksheet.eachRow((row, rowNumber) => {
-        if (rowNumber === 1) return;
-
-        const dateValue = row.getCell(1).value;
-        const description = row.getCell(2).value;
-        const amount = row.getCell(3).value;
-
-        if (description && amount) {
-          transactions.push({
-            date: dateValue instanceof Date ? dateValue.toISOString().split('T')[0] : dateValue,
-            description: String(description).trim(),
-            amount: parseFloat(amount),
-            categoryId: null
-          });
-        }
-      });
-
-      return transactions;
+      try {
+        await workbook.xlsx.load(buffer);
+        return this.parseExcelWorkbook(workbook);
+      } catch (e) {
+        // If standard parsing fails, try as bank statement (for .xls files)
+        return bankStatementParser.parseHDFCStatement(buffer, filename);
+      }
     } catch (error) {
       throw new Error(`Excel parsing failed: ${error.message}`);
     }
+  }
+
+  parseExcelWorkbook(workbook) {
+    const transactions = [];
+    const worksheet = workbook.getWorksheet(1);
+
+    worksheet.eachRow((row, rowNumber) => {
+      if (rowNumber === 1) return;
+
+      const dateValue = row.getCell(1).value;
+      const description = row.getCell(2).value;
+      const amount = row.getCell(3).value;
+
+      if (description && amount) {
+        transactions.push({
+          date: dateValue instanceof Date ? dateValue.toISOString().split('T')[0] : dateValue,
+          description: String(description).trim(),
+          amount: parseFloat(amount),
+          categoryId: null
+        });
+      }
+    });
+
+    return transactions;
   }
 
   parseCSV(text) {

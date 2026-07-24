@@ -23,7 +23,7 @@ const upload = multer({
     if (['csv', 'xlsx', 'xls'].includes(ext)) {
       cb(null, true);
     } else {
-      cb(new Error('Invalid file type. Only CSV, XLSX allowed.'));
+      cb(new Error('Invalid file type. Supported: CSV, XLS, XLSX'));
     }
   }
 });
@@ -40,7 +40,8 @@ router.post('/', authMiddleware, upload.single('file'), async (req, res) => {
     let transactions = [];
 
     if (fileType === 'excel') {
-      transactions = await fileParser.parseExcel(req.file.buffer);
+      // Support both .xlsx and .xls files, including bank statements
+      transactions = await fileParser.parseExcel(req.file.buffer, req.file.originalname);
     } else if (fileType === 'csv') {
       const text = req.file.buffer.toString('utf-8');
       transactions = await fileParser.parseCSV(text);
