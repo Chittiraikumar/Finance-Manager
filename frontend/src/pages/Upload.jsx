@@ -36,7 +36,19 @@ export default function Upload({ api }) {
 
       setResult(data);
     } catch (err) {
-      setError(err.response?.data?.error || 'Upload failed');
+      const errorMsg = err.response?.data?.error || err.message || 'Upload failed';
+      // Provide helpful error messages
+      if (errorMsg.includes('CSV columns not found')) {
+        setError('❌ CSV format error: Columns not recognized. Required: Date, Description/Merchant, Amount. ' + errorMsg);
+      } else if (errorMsg.includes('empty')) {
+        setError('❌ File is empty: Please add transactions to your file');
+      } else if (errorMsg.includes('No valid transactions')) {
+        setError('❌ No transactions found: Check that Amount column has numeric values');
+      } else if (errorMsg.includes('No transactions found')) {
+        setError('❌ Could not parse file: This file format is not supported. Try CSV with Date, Description, Amount columns');
+      } else {
+        setError(errorMsg);
+      }
     } finally {
       setLoading(false);
     }
@@ -124,11 +136,36 @@ export default function Upload({ api }) {
       </div>
 
       <div className="card" style={{ marginTop: '1.5rem' }}>
-        <h3 style={{ marginBottom: '1rem' }}>Supported Formats</h3>
-        <ul style={{ paddingLeft: '2rem', lineHeight: '1.8' }}>
-          <li><strong>CSV:</strong> Date, Description, Amount (in columns)</li>
-          <li><strong>Excel:</strong> Date in column 1, Description in column 2, Amount in column 3</li>
+        <h3 style={{ marginBottom: '1rem' }}>✅ Supported Formats</h3>
+
+        <h4 style={{ marginTop: '1rem', marginBottom: '0.5rem' }}>📄 CSV Format</h4>
+        <p style={{ fontSize: '0.9rem', color: '#666', marginBottom: '0.5rem' }}>Column names can be:</p>
+        <ul style={{ paddingLeft: '2rem', lineHeight: '1.6', marginBottom: '1rem' }}>
+          <li><strong>Date:</strong> Date, Transaction Date, Value Date</li>
+          <li><strong>Description:</strong> Description, Merchant, Narration, Remarks</li>
+          <li><strong>Amount:</strong> Amount, Withdrawal, Debit, Credit</li>
         </ul>
+        <p style={{ fontSize: '0.85rem', background: '#e8f5e9', padding: '0.5rem', borderRadius: '4px' }}>
+          ✓ Column names are flexible and case-insensitive
+        </p>
+
+        <h4 style={{ marginTop: '1rem', marginBottom: '0.5rem' }}>📊 Excel Format</h4>
+        <ul style={{ paddingLeft: '2rem', lineHeight: '1.6', marginBottom: '1rem' }}>
+          <li><strong>Standard Excel:</strong> Date in column 1, Description in column 2, Amount in column 3</li>
+          <li><strong>Bank Statements:</strong> HDFC bank statement files (.xls or .xlsx)</li>
+        </ul>
+
+        <h4 style={{ marginTop: '1rem', marginBottom: '0.5rem' }}>💡 Sample Format</h4>
+        <div style={{ background: '#f5f5f5', padding: '0.75rem', borderRadius: '4px', fontFamily: 'monospace', fontSize: '0.85rem', marginBottom: '0.5rem' }}>
+          Date,Description,Amount<br/>
+          2026-07-01,Office Supplies,250.00<br/>
+          2026-07-02,Client Lunch,85.50<br/>
+          2026-07-03,Travel Expense,45.00
+        </div>
+
+        <p style={{ fontSize: '0.85rem', color: '#d32f2f', marginTop: '0.5rem' }}>
+          ⚠️ If upload fails, check: (1) File has headers in first row, (2) Amount column has numbers, (3) Date format is recognized
+        </p>
       </div>
     </div>
   );
