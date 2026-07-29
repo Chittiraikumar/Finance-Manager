@@ -154,27 +154,29 @@ class BankStatementParser {
 
       if (!description) return null;
 
-      // Get amount (check multiple columns, prefer withdrawal first)
+      // Get amount + determine debit vs credit
       let amount = 0;
+      let transaction_type = 'debit';
 
       if (columnMap.withdrawalAmount >= 0 && row[columnMap.withdrawalAmount]) {
         const withdrawal = this.parseAmount(row[columnMap.withdrawalAmount]);
         if (withdrawal > 0) {
           amount = withdrawal;
+          transaction_type = 'debit';
         }
       }
 
-      // If no withdrawal, try deposit
       if (amount === 0 && columnMap.depositAmount >= 0 && row[columnMap.depositAmount]) {
         const deposit = this.parseAmount(row[columnMap.depositAmount]);
         if (deposit > 0) {
           amount = deposit;
+          transaction_type = 'credit';
         }
       }
 
-      // Fallback to generic amount column
       if (amount === 0 && columnMap.amount >= 0 && row[columnMap.amount]) {
         amount = this.parseAmount(row[columnMap.amount]);
+        transaction_type = 'debit';
       }
 
       if (amount <= 0) return null;
@@ -183,6 +185,7 @@ class BankStatementParser {
         date,
         description: this.cleanDescription(description),
         amount,
+        transaction_type,
         categoryId: null
       };
     } catch (error) {

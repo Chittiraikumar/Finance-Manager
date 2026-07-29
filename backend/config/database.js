@@ -10,6 +10,7 @@ const pool = mysql.createPool({
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,
+  dateStrings: true, // Return DATE/DATETIME as 'YYYY-MM-DD' strings; prevents JS Date UTC timezone shift
 });
 
 const getConnection = async () => {

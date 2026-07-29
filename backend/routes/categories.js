@@ -5,16 +5,20 @@ const { pool } = require('../config/database');
 const router = express.Router();
 
 const PREDEFINED_CATEGORIES = [
-  { name: 'Office Supplies', label: 'Business', color: '#FF6B6B' },
-  { name: 'Travel', label: 'Business', color: '#4ECDC4' },
-  { name: 'Meals & Entertainment', label: 'Meals', color: '#FFE66D' },
-  { name: 'Equipment', label: 'Assets', color: '#95E1D3' },
-  { name: 'Utilities', label: 'Operations', color: '#A8E6CF' },
-  { name: 'Marketing', label: 'Marketing', color: '#FF8B94' },
-  { name: 'Salaries', label: 'Payroll', color: '#B4A7D6' },
-  { name: 'Bank Fees', label: 'Financial', color: '#808080' },
-  { name: 'Client Reimbursements', label: 'Receivables', color: '#FFD3B6' },
-  { name: 'Software/Subscriptions', label: 'Operations', color: '#FFAAA5' },
+  { name: 'Meals & Entertainment',  label: 'Meals',       color: '#f59e0b' },
+  { name: 'Travel',                 label: 'Transport',   color: '#3b82f6' },
+  { name: 'Shopping',               label: 'Shopping',    color: '#ec4899' },
+  { name: 'Utilities',              label: 'Operations',  color: '#10b981' },
+  { name: 'Healthcare',             label: 'Health',      color: '#ef4444' },
+  { name: 'Office Supplies',        label: 'Business',    color: '#6366f1' },
+  { name: 'Equipment',              label: 'Assets',      color: '#8b5cf6' },
+  { name: 'Software/Subscriptions', label: 'Operations',  color: '#06b6d4' },
+  { name: 'Marketing',              label: 'Marketing',   color: '#f97316' },
+  { name: 'Salaries',               label: 'Payroll',     color: '#84cc16' },
+  { name: 'Bank Fees',              label: 'Financial',   color: '#94a3b8' },
+  { name: 'Client Reimbursements',  label: 'Receivables', color: '#ffd3b6' },
+  // Special: inter-bank transfers are tagged here and excluded from spending totals
+  { name: 'Fund Transfer',          label: 'Transfer',    color: '#cbd5e1' },
 ];
 
 router.get('/', authMiddleware, async (req, res) => {
@@ -88,6 +92,57 @@ router.post('/init-predefined', authMiddleware, async (req, res) => {
   } catch (error) {
     console.error('Init categories error:', error);
     res.status(500).json({ error: 'Failed to initialize categories' });
+  }
+});
+
+/* DELETE /api/categories/:id
+   Uncategorizes all transactions that use this category, then deletes it. */
+router.delete('/:id', authMiddleware, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const connection = await pool.getConnection();
+
+    const [cats] = await connection.execute(
+      'SELECT id, name, is_predefined FROM categories WHERE id = ? AND user_id = ?',
+      [id, req.userId]
+    );
+    if (cats.length === 0) {
+      connection.release();
+      return res.status(404).json({ error: 'Category not found' });
+    }
+
+    // Count transactions that will lose their category
+    const [wRows] = await connection.execute(
+      'SELECT COUNT(*) AS cnt FROM withdrawals WHERE category_id = ? AND user_id = ?',
+      [id, req.userId]
+    );
+    const [dRows] = await connection.execute(
+      'SELECT COUNT(*) AS cnt FROM deposits WHERE category_id = ? AND user_id = ?',
+      [id, req.userId]
+    );
+    const usedBy = wRows[0].cnt + dRows[0].cnt;
+
+    // Uncategorize before deleting (FK constraint)
+    await connection.execute(
+      'UPDATE withdrawals SET category_id = NULL, is_categorized = 0, categorized_source = NULL WHERE category_id = ? AND user_id = ?',
+      [id, req.userId]
+    );
+    await connection.execute(
+      'UPDATE deposits SET category_id = NULL, is_categorized = 0, categorized_source = NULL WHERE category_id = ? AND user_id = ?',
+      [id, req.userId]
+    );
+    // Remove any rules tied to this category
+    await connection.execute(
+      'DELETE FROM user_categorization_rules WHERE category_id = ? AND user_id = ?',
+      [id, req.userId]
+    );
+    await connection.execute('DELETE FROM categories WHERE id = ? AND user_id = ?', [id, req.userId]);
+    connection.release();
+
+    res.json({ success: true, uncategorized: usedBy });
+  } catch (error) {
+    console.error('Delete category error:', error);
+    res.status(500).json({ error: 'Failed to delete category' });
   }
 });
 

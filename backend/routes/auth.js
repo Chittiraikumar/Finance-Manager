@@ -6,7 +6,13 @@ const authMiddleware = require('../middleware/auth');
 
 const router = express.Router();
 
-router.post('/register', async (req, res) => {
+// Admin-only registration — requires x-admin-secret header matching ADMIN_REGISTER_SECRET in .env
+router.post('/admin/register', async (req, res) => {
+  const secret = req.headers['x-admin-secret'];
+  if (!secret || secret !== process.env.ADMIN_REGISTER_SECRET) {
+    return res.status(403).json({ error: 'Forbidden' });
+  }
+
   try {
     const { email, password, fullName, companyName } = req.body;
 
@@ -32,8 +38,7 @@ router.post('/register', async (req, res) => {
     const [user] = await connection.execute('SELECT id FROM users WHERE email = ?', [email]);
     connection.release();
 
-    const token = jwt.sign({ userId: user[0].id }, process.env.JWT_SECRET, { expiresIn: '7d' });
-    res.status(201).json({ token, userId: user[0].id });
+    res.status(201).json({ message: 'User created', userId: user[0].id, email });
   } catch (error) {
     console.error('Register error:', error);
     res.status(500).json({ error: 'Registration failed' });

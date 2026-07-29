@@ -1,25 +1,34 @@
 import { useState, useEffect } from 'react';
 
-export default function Budgets({ api }) {
-  const [budgets, setBudgets] = useState([]);
-  const [categories, setCategories] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [showForm, setShowForm] = useState(false);
-  const [formData, setFormData] = useState({
-    categoryId: '',
-    limitAmount: '',
-    alertThreshold: 80
-  });
+const fmtINR = n => '₹' + parseFloat(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
 
-  useEffect(() => {
-    fetchData();
-  }, []);
+function progClass(pct, threshold) {
+  if (pct > 100)       return 'prog-over';
+  if (pct >= threshold) return 'prog-warn';
+  return 'prog-ok';
+}
+
+function progColor(pct, threshold) {
+  if (pct > 100)       return 'var(--danger)';
+  if (pct >= threshold) return 'var(--warning)';
+  return 'var(--success)';
+}
+
+export default function Budgets({ api }) {
+  const [budgets,    setBudgets]    = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [loading,    setLoading]    = useState(true);
+  const [showForm,   setShowForm]   = useState(false);
+  const [formData,   setFormData]   = useState({ categoryId: '', limitAmount: '', alertThreshold: 80 });
+  const [error,      setError]      = useState('');
+
+  useEffect(() => { fetchData(); }, []);
 
   const fetchData = async () => {
     try {
       const [budgetRes, catRes] = await Promise.all([
         api.get('/budgets'),
-        api.get('/categories')
+        api.get('/categories'),
       ]);
       setBudgets(budgetRes.data);
       setCategories(catRes.data);
@@ -32,17 +41,18 @@ export default function Budgets({ api }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError('');
     try {
       await api.post('/budgets', {
-        categoryId: parseInt(formData.categoryId),
-        limitAmount: parseFloat(formData.limitAmount),
-        alertThreshold: parseInt(formData.alertThreshold)
+        categoryId:     parseInt(formData.categoryId),
+        limitAmount:    parseFloat(formData.limitAmount),
+        alertThreshold: parseInt(formData.alertThreshold),
       });
       setFormData({ categoryId: '', limitAmount: '', alertThreshold: 80 });
       setShowForm(false);
       fetchData();
     } catch (err) {
-      alert('Failed to create budget');
+      setError(err.response?.data?.error || 'Failed to create budget');
     }
   };
 
@@ -51,58 +61,53 @@ export default function Budgets({ api }) {
     try {
       await api.delete(`/budgets/${id}`);
       fetchData();
-    } catch (err) {
-      alert('Delete failed');
+    } catch {
+      setError('Delete failed');
     }
   };
 
-  if (loading) return <div className="loading"><div className="spinner"></div></div>;
+  if (loading) return <div className="loading"><div className="spinner" /></div>;
 
   return (
     <div>
-      <h1 style={{ marginBottom: '2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        Budgets
-        <button className="btn btn-primary" onClick={() => setShowForm(!showForm)}>
-          {showForm ? 'Cancel' : 'Add Budget'}
+      {/* ── Page header ── */}
+      <div className="page-header">
+        <div>
+          <div className="page-title">Budgets</div>
+          <div className="page-subtitle">Monthly spending limits per category</div>
+        </div>
+        <button className="btn btn-primary" onClick={() => setShowForm(v => !v)}>
+          {showForm ? '✕ Cancel' : '+ Add Budget'}
         </button>
-      </h1>
+      </div>
 
+      {error && <div className="error-message" style={{ marginBottom: 16 }}>{error}</div>}
+
+      {/* ── Add budget form ── */}
       {showForm && (
-        <div className="card" style={{ marginBottom: '2rem' }}>
+        <div className="card" style={{ marginBottom: 20 }}>
+          <div className="card-title">New Budget</div>
           <form onSubmit={handleSubmit}>
             <div className="form-row">
               <div className="form-group">
                 <label>Category</label>
-                <select
-                  value={formData.categoryId}
-                  onChange={(e) => setFormData({ ...formData, categoryId: e.target.value })}
-                  required
-                >
-                  <option value="">Select category...</option>
-                  {categories.map(c => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
+                <select value={formData.categoryId}
+                  onChange={e => setFormData({ ...formData, categoryId: e.target.value })} required>
+                  <option value="">Select category…</option>
+                  {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </div>
               <div className="form-group">
-                <label>Monthly Limit</label>
-                <input
-                  type="number"
-                  step="0.01"
+                <label>Monthly Limit (₹)</label>
+                <input type="number" step="1" min="1" placeholder="e.g. 15000"
                   value={formData.limitAmount}
-                  onChange={(e) => setFormData({ ...formData, limitAmount: e.target.value })}
-                  required
-                />
+                  onChange={e => setFormData({ ...formData, limitAmount: e.target.value })}
+                  required />
               </div>
               <div className="form-group">
-                <label>Alert at (%)</label>
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  value={formData.alertThreshold}
-                  onChange={(e) => setFormData({ ...formData, alertThreshold: e.target.value })}
-                />
+                <label>Warn at (%)</label>
+                <input type="number" min="50" max="100" value={formData.alertThreshold}
+                  onChange={e => setFormData({ ...formData, alertThreshold: e.target.value })} />
               </div>
             </div>
             <button type="submit" className="btn btn-primary">Create Budget</button>
@@ -110,46 +115,60 @@ export default function Budgets({ api }) {
         </div>
       )}
 
-      <div className="grid-2">
-        {budgets.map(b => (
-          <div key={b.id} className="card" style={{
-            borderLeft: `4px solid ${b.alert ? '#ff6b6b' : '#4ecdc4'}`
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start' }}>
-              <div>
-                <h3>{b.categoryName}</h3>
-                <div style={{ marginTop: '1rem' }}>
-                  <div style={{ fontSize: '0.875rem', color: '#666', marginBottom: '0.5rem' }}>
-                    ${b.spent} / ${parseFloat(b.limit_amount).toFixed(2)}
-                  </div>
-                  <div style={{
-                    background: '#e0e0e0',
-                    borderRadius: '4px',
-                    height: '8px',
-                    overflow: 'hidden'
-                  }}>
-                    <div style={{
-                      width: `${Math.min(b.percentage, 100)}%`,
-                      height: '100%',
-                      background: b.alert ? '#ff6b6b' : '#4ecdc4',
-                      transition: 'width 0.3s'
-                    }}></div>
-                  </div>
-                  <div style={{ fontSize: '0.875rem', marginTop: '0.5rem', color: b.alert ? '#ff6b6b' : '#666' }}>
-                    {b.percentage}% used
-                    {b.alert && ' ⚠️ Alert!'}
-                  </div>
+      {/* ── Budget list ── */}
+      {budgets.length === 0 ? (
+        <div className="empty-state">
+          <div className="empty-state-icon">💰</div>
+          <div className="empty-state-title">No budgets yet</div>
+          <div className="empty-state-text">Click "Add Budget" to set a monthly spending limit for a category.</div>
+        </div>
+      ) : (
+        <div className="grid-2">
+          {budgets.map(b => {
+            const pct  = parseFloat(b.percentage || 0);
+            const cls  = progClass(pct, b.alert_threshold ?? 80);
+            const col  = progColor(pct, b.alert_threshold ?? 80);
+            const remaining = parseFloat(b.limit_amount || 0) - parseFloat(b.spent || 0);
+            return (
+              <div key={b.id} className="budget-card">
+                <div className="budget-card-header">
+                  <span className="budget-name">
+                    <span style={{
+                      width: 10, height: 10, borderRadius: '50%',
+                      background: b.color || 'var(--primary)', flexShrink: 0,
+                    }} />
+                    {b.categoryName}
+                  </span>
+                  <button className="btn btn-ghost btn-small" onClick={() => handleDelete(b.id)}
+                    style={{ color: 'var(--text-muted)', fontSize: 12 }}>
+                    Delete
+                  </button>
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+                  <span className="budget-amounts">
+                    <strong>{fmtINR(b.spent)}</strong> / {fmtINR(b.limit_amount)}
+                  </span>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: col, fontVariantNumeric: 'tabular-nums' }}>
+                    {Math.round(pct)}%
+                  </span>
+                </div>
+
+                <div className="progress-bar">
+                  <div className={`progress-bar-fill ${cls}`}
+                    style={{ width: `${Math.min(pct, 100)}%` }} />
+                </div>
+
+                <div className="budget-pct" style={{ color: col }}>
+                  {pct > 100
+                    ? `⚠ Over by ${fmtINR(Math.abs(remaining))}`
+                    : pct >= (b.alert_threshold ?? 80)
+                      ? `${fmtINR(remaining)} remaining — watch this`
+                      : `${fmtINR(remaining)} remaining`}
                 </div>
               </div>
-              <button className="btn btn-small btn-secondary" onClick={() => handleDelete(b.id)}>Delete</button>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {budgets.length === 0 && !showForm && (
-        <div className="card" style={{ textAlign: 'center', color: '#999' }}>
-          <p>No budgets yet. Click "Add Budget" to create one.</p>
+            );
+          })}
         </div>
       )}
     </div>

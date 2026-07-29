@@ -2,116 +2,62 @@ import { useState } from 'react';
 import axios from 'axios';
 
 export default function Login({ onLoginSuccess }) {
-  const [isLogin, setIsLogin] = useState(true);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [formData, setFormData] = useState({
-    email: '',
-    password: '',
-    fullName: '',
-    companyName: ''
-  });
+  const [error, setError]     = useState('');
+  const [form, setForm]       = useState({ email: '', password: '' });
 
-  const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
+  const set = e => setForm({ ...form, [e.target.name]: e.target.value });
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async e => {
     e.preventDefault();
     setError('');
     setLoading(true);
-
     try {
-      const endpoint = isLogin ? '/api/auth/login' : '/api/auth/register';
-      const { data } = await axios.post(endpoint, {
-        email: formData.email,
-        password: formData.password,
-        fullName: formData.fullName,
-        companyName: formData.companyName
+      const { data } = await axios.post('/api/auth/login', {
+        email: form.email,
+        password: form.password,
       });
-
       onLoginSuccess(data);
     } catch (err) {
-      setError(err.response?.data?.error || 'An error occurred');
+      setError(err.response?.data?.error || 'An error occurred. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div style={{ maxWidth: '400px', margin: '4rem auto' }}>
-      <div className="card">
-        <h1 style={{ textAlign: 'center', marginBottom: '2rem', color: '#4ECDC4' }}>
-          📊 Expense Tracker
-        </h1>
-
-        <h2 style={{ marginBottom: '1.5rem', textAlign: 'center' }}>
-          {isLogin ? 'Login' : 'Register'}
-        </h2>
+    <div className="login-page">
+      <div className="login-card">
+        <div className="login-logo">
+          <span className="login-logo-icon">💰</span>
+          <h1>Finance Manager</h1>
+          <p>Track your expenses effortlessly</p>
+        </div>
 
         {error && <div className="error-message">{error}</div>}
 
         <form onSubmit={handleSubmit}>
           <div className="form-group">
             <label>Email</label>
-            <input
-              type="email"
-              name="email"
-              value={formData.email}
-              onChange={handleChange}
-              required
-            />
+            <input type="email" name="email" value={form.email} onChange={set}
+              placeholder="you@example.com" required />
           </div>
 
           <div className="form-group">
             <label>Password</label>
-            <input
-              type="password"
-              name="password"
-              value={formData.password}
-              onChange={handleChange}
-              required
-            />
+            <input type="password" name="password" value={form.password} onChange={set}
+              placeholder="••••••••" required />
           </div>
 
-          {!isLogin && (
-            <>
-              <div className="form-group">
-                <label>Full Name</label>
-                <input
-                  type="text"
-                  name="fullName"
-                  value={formData.fullName}
-                  onChange={handleChange}
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Company Name</label>
-                <input
-                  type="text"
-                  name="companyName"
-                  value={formData.companyName}
-                  onChange={handleChange}
-                />
-              </div>
-            </>
-          )}
-
-          <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={loading}>
-            {loading ? 'Loading...' : isLogin ? 'Login' : 'Register'}
+          <button
+            type="submit"
+            className="btn btn-primary"
+            style={{ width: '100%', justifyContent: 'center', padding: '12px', marginTop: '4px' }}
+            disabled={loading}
+          >
+            {loading ? 'Please wait…' : 'Sign In'}
           </button>
         </form>
-
-        <p style={{ textAlign: 'center', marginTop: '1rem' }}>
-          {isLogin ? "Don't have an account? " : 'Already have an account? '}
-          <a href="#" onClick={() => {
-            setIsLogin(!isLogin);
-            setError('');
-          }} style={{ color: '#4ECDC4', fontWeight: 'bold' }}>
-            {isLogin ? 'Register' : 'Login'}
-          </a>
-        </p>
       </div>
     </div>
   );

@@ -1,118 +1,126 @@
 class Categorizer {
   constructor() {
-    this.rules = {
-      // Banking & Finance
-      'Bank Fees': ['fee', 'charge', 'interest', 'overdraft', 'bank charge', 'annual charge', 'maintenance'],
+    // Transfer detection — production standard (NEFT/RTGS/IMPS/self-transfer)
+    this.transferPatterns = [
+      /\bneft\b/i, /\brtgs\b/i, /\bimps\b/i,
+      /\bself\s+transfer\b/i, /\bown\s+account\b/i,
+      /\bfund\s+transfer\b/i, /\binter\s+bank\b/i,
+      /transfer\s+to\s+/i, /transfer\s+from\s+/i,
+      /trf\s+to\b/i, /trf\s+frm\b/i,
+      /\bclg\s+\d/i,                      // cheque clearing
+      /by\s+transfer/i, /by\s+clg/i
+    ];
 
-      // Meals & Entertainment
+    // Bank-specific regex patterns (Indian UPI/bank descriptions)
+    this.bankPatterns = {
       'Meals & Entertainment': [
-        'restaurant', 'starbucks', 'cafe', 'delivery', 'doordash', 'uber eats', 'grubhub', 'pizza',
-        'mess', 'food', 'zomato', 'swiggy', 'biryani', 'hotel', 'lunch', 'dinner', 'breakfast', 'bakery'
+        /annapoorna/i, /thatha.*tea/i, /\bmess\b/i, /restaurant/i, /cafe/i,
+        /\bfood\b/i, /bakery/i, /pizza/i, /biryani/i, /ayyoob/i,
+        /loyal.*bazzar/i, /swiggy/i, /zomato/i, /starbucks/i,
+        /dominos/i, /kfc\b/i, /mcdonalds/i, /subway\b/i, /haldirams/i
       ],
-
-      // Travel & Transportation
       'Travel': [
-        'uber', 'lyft', 'airline', 'hotel', 'airbnb', 'booking', 'flight', 'taxi', 'transit',
-        'railway', 'train', 'bus', 'parking', 'petrol', 'fuel', 'toll', 'auto', 'ola', 'redbus'
+        /\buber\b/i, /\bola\b/i, /\bauto\b/i, /\btaxi\b/i, /\bflight\b/i,
+        /railway/i, /\bbus\b/i, /redbus/i, /state.*transport/i, /irctc/i,
+        /\brapido\b/i, /blablacar/i, /petrol\b/i, /\bfuel\b/i, /\btoll\b/i
       ],
-
-      // Office & Business
-      'Office Supplies': [
-        'office', 'staples', 'supplies', 'pen', 'paper', 'desk', 'notebook', 'printshop', 'xerox', 'stationery'
-      ],
-
-      // Equipment & Technology
-      'Equipment': [
-        'laptop', 'monitor', 'keyboard', 'mouse', 'desk', 'chair', 'computer', 'printer',
-        'scanner', 'hard drive', 'usb', 'cables', 'router', 'modem', 'tablet', 'phone', 'mobile'
-      ],
-
-      // Software & Subscriptions
-      'Software/Subscriptions': [
-        'subscription', 'software', 'app', 'license', 'adobe', 'microsoft', 'slack', 'zoom',
-        'gmail', 'aws', 'google', 'github', 'heroku', 'cloudflare', 'monthly', 'annual', 'yearly'
-      ],
-
-      // Utilities & Services
       'Utilities': [
-        'electric', 'water', 'gas', 'internet', 'phone', 'power', 'electricity', 'broadband',
-        'wifi', 'lic', 'insurance', 'netmetering', 'bill'
+        /electricity/i, /\bpower\b/i, /\bwater\b/i, /internet/i, /broadband/i,
+        /\bbill\b/i, /\blic\b/i, /\bbes\b/i, /tangedco/i, /airtel/i,
+        /jio\b/i, /vodafone/i, /bsnl/i, /\bbsnl\b/i, /recharge/i
       ],
-
-      // Marketing & Advertising
-      'Marketing': [
-        'ads', 'advertising', 'facebook', 'google ads', 'social', 'campaign', 'influencer', 'promotion'
+      'Office Supplies': [
+        /office/i, /supplies/i, /stationar/i, /\bpen\b/i, /\bpaper\b/i
       ],
-
-      // Client/Business Payments
-      'Client Reimbursements': [
-        'reimbursement', 'refund', 'return', 'credit', 'reversal', 'adjusted', 'correction'
+      'Equipment': [
+        /laptop/i, /computer/i, /monitor/i, /keyboard/i, /\bphone\b/i,
+        /mobile/i, /\bdevice\b/i, /headphone/i, /tablet/i, /\bcpu\b/i
       ],
-
-      // Salaries & HR
       'Salaries': [
-        'salary', 'payroll', 'wage', 'payment', 'employee', 'staff', 'hr'
+        /salary/i, /payroll/i, /\bwage\b/i, /\bstaff\b/i, /employee/i,
+        /reimburs/i, /stipend/i
+      ],
+      'Software/Subscriptions': [
+        /google/i, /subscription/i, /software/i, /\bapp\b/i, /\blicense\b/i,
+        /netflix/i, /spotify/i, /adobe/i, /microsoft/i, /amazon.*prime/i,
+        /hotstar/i, /github/i, /dropbox/i, /notion/i
+      ],
+      'Shopping': [
+        /amazon/i, /flipkart/i, /myntra/i, /meesho/i, /snapdeal/i,
+        /nykaa/i, /ajio/i, /tatacliq/i
+      ],
+      'Healthcare': [
+        /pharmacy/i, /medical/i, /hospital/i, /clinic/i, /doctor/i,
+        /apollo/i, /medplus/i, /netmeds/i, /1mg/i
       ]
     };
 
-    // Bank-specific patterns for UPI and bank transfers (Indian banks)
-    this.bankPatterns = {
-      'Meals & Entertainment': [
-        /annapoorna/i, /thatha.*tea/i, /mess/i, /restaurant/i, /cafe/i, /food/i, /bakery/i,
-        /pizza/i, /biryani/i, /hotel/i, /ayyoob/i, /loyal.*bazzar/i
-      ],
-      'Travel': [
-        /uber/i, /ola/i, /auto/i, /taxi/i, /flight/i, /railway/i, /bus/i, /redbus/i,
-        /state.*transport/i, /avenue.*supermart/i
-      ],
-      'Utilities': [
-        /electricity/i, /power/i, /water/i, /internet/i, /broadband/i, /bill/i
-      ],
-      'Office Supplies': [
-        /office/i, /supplies/i, /stationary/i, /pen/i, /paper/i
-      ],
-      'Equipment': [
-        /laptop/i, /computer/i, /monitor/i, /keyboard/i, /phone/i, /mobile/i, /device/i
-      ],
-      'Salaries': [
-        /salary/i, /payroll/i, /wage/i, /staff/i, /employee/i, /reimburs/i
-      ],
-      'Software/Subscriptions': [
-        /google/i, /subscription/i, /software/i, /app/i, /license/i
-      ]
+    // Simple keyword rules (fallback)
+    this.rules = {
+      'Bank Fees': ['fee', 'charge', 'interest', 'overdraft', 'bank charge', 'annual charge', 'maintenance'],
+      'Meals & Entertainment': ['restaurant', 'starbucks', 'cafe', 'delivery', 'doordash', 'grubhub',
+        'pizza', 'mess', 'food', 'zomato', 'swiggy', 'biryani', 'lunch', 'dinner', 'breakfast', 'bakery'],
+      'Travel': ['uber', 'lyft', 'airline', 'airbnb', 'booking', 'flight', 'taxi', 'transit',
+        'railway', 'train', 'bus', 'parking', 'petrol', 'fuel', 'toll', 'auto', 'ola', 'redbus'],
+      'Office Supplies': ['office', 'staples', 'supplies', 'pen', 'paper', 'desk', 'notebook', 'stationery'],
+      'Equipment': ['laptop', 'monitor', 'keyboard', 'mouse', 'computer', 'printer', 'scanner',
+        'hard drive', 'usb', 'router', 'tablet', 'phone', 'mobile'],
+      'Software/Subscriptions': ['subscription', 'software', 'adobe', 'microsoft', 'slack', 'zoom',
+        'aws', 'google', 'github', 'monthly', 'annual', 'yearly'],
+      'Utilities': ['electric', 'water', 'gas', 'internet', 'broadband', 'wifi', 'lic', 'insurance', 'bill'],
+      'Marketing': ['ads', 'advertising', 'facebook', 'google ads', 'social', 'campaign'],
+      'Client Reimbursements': ['reimbursement', 'refund', 'return', 'reversal', 'adjusted'],
+      'Salaries': ['salary', 'payroll', 'wage', 'employee', 'staff']
     };
   }
 
-  categorizeTransaction(description, amount) {
+  isTransfer(description) {
+    return this.transferPatterns.some(p => p.test(description));
+  }
+
+  // userRules: array of { pattern_text, pattern_type, category_name, is_active }
+  categorizeTransaction(description, amount, userRules = []) {
     if (!description) return null;
 
-    const lowerDesc = description.toLowerCase();
-
-    // Check bank-specific patterns first
-    for (const [category, patterns] of Object.entries(this.bankPatterns)) {
-      if (patterns.some(pattern => pattern.test(description))) {
-        return category;
+    // 1. User's custom rules — HIGHEST priority so explicit rules always win,
+    //    even over transfer-detection (e.g. a tax-refund NEFT the user wants
+    //    mapped to "Client Reimbursements" rather than "Fund Transfer").
+    for (const rule of userRules) {
+      if (!rule.is_active) continue;
+      try {
+        const matched = rule.pattern_type === 'regex'
+          ? new RegExp(rule.pattern_text, 'i').test(description)
+          : description.toLowerCase().includes(rule.pattern_text.toLowerCase());
+        if (matched) return rule.category_name;
+      } catch {
+        // Invalid regex — skip silently
       }
     }
 
-    // Check standard keyword rules
+    // 2. Transfer detection (NEFT/RTGS/IMPS/self-transfer)
+    if (this.isTransfer(description)) return 'Fund Transfer';
+
+    // 3. Bank-specific regex patterns
+    for (const [category, patterns] of Object.entries(this.bankPatterns)) {
+      if (patterns.some(p => p.test(description))) return category;
+    }
+
+    // 4. Generic keyword rules
+    const lower = description.toLowerCase();
     for (const [category, keywords] of Object.entries(this.rules)) {
-      if (keywords.some(keyword => lowerDesc.includes(keyword))) {
-        return category;
-      }
+      if (keywords.some(kw => lower.includes(kw))) return category;
     }
 
     return null;
   }
 
-  async bulkCategorize(transactions) {
+  async bulkCategorize(transactions, userRules = []) {
     return transactions.map(txn => ({
       ...txn,
-      suggestedCategory: this.categorizeTransaction(txn.description, txn.amount)
+      suggestedCategory: this.categorizeTransaction(txn.description, txn.amount, userRules)
     }));
   }
 
-  // Get all available categories
   getCategories() {
     return Object.keys(this.rules);
   }

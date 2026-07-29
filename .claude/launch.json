@@ -2,18 +2,18 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "backend",
+      "name": "fm-backend",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
       "port": 5000,
-      "cwd": "backend"
+      "cwd": "C:\\Users\\chitt\\Documents\\Applications\\Bussiness\\1\\Finance Manager\\backend"
     },
     {
-      "name": "frontend",
+      "name": "fm-frontend",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
       "port": 5173,
-      "cwd": "frontend"
+      "cwd": "C:\\Users\\chitt\\Documents\\Applications\\Bussiness\\1\\Finance Manager\\frontend"
     }
   ]
 }
