@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import axios from 'axios';
 
+const BASE = import.meta.env.VITE_API_URL || '/api';
+
 export default function CreateUser() {
   const [form, setForm]       = useState({ fullName: '', email: '', password: '', adminSecret: '' });
   const [loading, setLoading] = useState(false);
@@ -13,7 +15,7 @@ export default function CreateUser() {
     setMessage(null);
     setLoading(true);
     try {
-      const { data } = await axios.post('/api/auth/admin/register', {
+      const { data } = await axios.post(`${BASE}/auth/admin/register`, {
         email:       form.email,
         password:    form.password,
         fullName:    form.fullName,

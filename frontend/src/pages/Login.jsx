@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import axios from 'axios';
 
+const BASE = import.meta.env.VITE_API_URL || '/api';
+
 export default function Login({ onLoginSuccess }) {
   const [loading, setLoading] = useState(false);
   const [error, setError]     = useState('');
@@ -13,7 +15,7 @@ export default function Login({ onLoginSuccess }) {
     setError('');
     setLoading(true);
     try {
-      const { data } = await axios.post('/api/auth/login', {
+      const { data } = await axios.post(`${BASE}/auth/login`, {
         email: form.email,
         password: form.password,
       });
